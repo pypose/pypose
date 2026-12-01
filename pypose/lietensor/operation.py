@@ -85,48 +85,53 @@ def se3_adj(x):
 def rxso3_Ws(x):
     rotation, sigma = x[..., :3], x[..., 3]
     theta = torch.norm(rotation, 2, -1)
+    eps = torch.finfo(x.dtype).eps
+    tol_s = eps ** 0.25
+    tol_t = eps ** (1.0 / 3.0)
 
-    A = torch.zeros_like(theta, requires_grad=False)
-    B = torch.zeros_like(theta, requires_grad=False)
-    C = torch.zeros_like(theta, requires_grad=False)
+    sigma_small = sigma.abs() <= tol_s
+    theta_small = theta <= tol_t
 
-    sigma_larger = (sigma.abs() > torch.finfo(sigma.dtype).eps)
-    theta_larger = (theta > torch.finfo(theta.dtype).eps)
-    condition1 = (~sigma_larger) & (~theta_larger)
-    condition2 = (~sigma_larger) & theta_larger
-    condition3 = sigma_larger & (~theta_larger)
-    condition4 = sigma_larger & theta_larger
+    scale = sigma.exp()
+    expm1_s = torch.expm1(sigma)
+    sigma2 = sigma * sigma
 
-    scale, sigma2, theta2 = sigma.exp(), sigma * sigma, theta * theta
-    theta2_inv = 1.0 / theta2
+    s_safe = torch.where(sigma_small, torch.ones_like(sigma), sigma)
+    s2_safe = s_safe * s_safe
+    t_safe = torch.where(theta_small, torch.ones_like(theta), theta)
+    t2_safe = t_safe * t_safe
 
-    # condition1
-    C[(~sigma_larger)], A[condition1], B[condition1] = 1.0, 0.5, 1.0 / 6
+    C_small = 1.0 + sigma * (0.5 + sigma * (1.0 / 6.0 + sigma * (1.0 / 24.0 + sigma / 120.0)))
+    C = torch.where(sigma_small, C_small, expm1_s / s_safe)
 
-    # condition2
-    theta_c2 = theta[condition2]
-    A[condition2] = (1.0 - theta_c2.cos()) * theta2_inv[condition2]
-    B[condition2] = (theta_c2 - theta_c2.sin()) / (theta2[condition2] * theta_c2)
+    A_c3 = (1.0 + (s_safe - 1.0) * scale) / s2_safe
+    B_c3 = (0.5 * s2_safe * scale + expm1_s - s_safe * scale) / (s2_safe * s_safe)
 
-    # condition3
-    C[sigma_larger] = (scale[sigma_larger] - 1.0) / sigma[sigma_larger]
-    sigma_c3, scale_c3, sigma2_c3 = sigma[condition3], scale[condition3], sigma2[condition3]
-    A[condition3] = (1.0 + (sigma_c3 - 1.0) * scale_c3) / sigma2_c3
-    B[condition3] = (0.5 * sigma2_c3 * scale_c3 + scale_c3 - 1.0 - sigma2_c3 * scale_c3) / (sigma2_c3 * sigma_c3)
+    a = scale * t_safe.sin()
+    sin_half = (0.5 * t_safe).sin()
+    one_minus_b = 2.0 * scale * sin_half * sin_half - expm1_s
+    c = t2_safe + sigma2
+    A_c4 = (a * sigma + one_minus_b * t_safe) / (t_safe * c)
+    B_c4 = (C - (a * t_safe - one_minus_b * sigma) / c) / t2_safe
 
-    # condition4
-    sigma_c4, sigma2_c4, scale_c4 = sigma[condition4], sigma2[condition4], scale[condition4]
-    theta_c4, theta2_c4, theta2_inv_c4 = theta[condition4], theta2[condition4], theta2_inv[condition4]
-    a_c4, b_c4, c_c4 = scale_c4 * theta_c4.sin(), scale_c4 * theta_c4.cos(), (theta2_c4 + sigma2_c4)
-    A[condition4] = (a_c4 * sigma_c4 + (1 - b_c4) * theta_c4) / (theta_c4 * c_c4)
-    B[condition4] = (C[condition4] - ((b_c4 - 1) * sigma_c4 + a_c4 * theta_c4) / c_c4) * theta2_inv_c4
+    A = torch.where(theta_small, A_c3, A_c4)
+    B = torch.where(theta_small, B_c3, B_c4)
 
     K = vec2skew(rotation)
-    A = A.unsqueeze(-1).unsqueeze(-1)
-    B = B.unsqueeze(-1).unsqueeze(-1)
-    C = C.unsqueeze(-1).unsqueeze(-1)
-    I = torch.eye(3, device=x.device, dtype=x.dtype).expand(x.shape[:-1]+(3,3))
-    return A * K + B * (K@K) + C * I
+    I = torch.eye(3, device=x.device, dtype=x.dtype).expand(x.shape[:-1]+(3, 3))
+    Ws = (C.unsqueeze(-1).unsqueeze(-1) * I
+          + A.unsqueeze(-1).unsqueeze(-1) * K
+          + B.unsqueeze(-1).unsqueeze(-1) * (K @ K))
+
+    M = K + sigma.unsqueeze(-1).unsqueeze(-1) * I
+    M2 = M @ M
+    M3 = M2 @ M
+    M4 = M2 @ M2
+    M5 = M4 @ M
+    Ws_small = I + M / 2.0 + M2 / 6.0 + M3 / 24.0 + M4 / 120.0 + M5 / 720.0
+
+    both_small = (sigma_small & theta_small).unsqueeze(-1).unsqueeze(-1)
+    return torch.where(both_small, Ws_small, Ws)
 
 
 def rxso3_Jl(x):
