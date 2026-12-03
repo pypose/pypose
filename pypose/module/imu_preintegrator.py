@@ -15,13 +15,13 @@ class IMUPreintegrator(nn.Module):
         vel (``torch.Tensor``, optional): initial position. Default: ``torch.zeros(3)``.
         gravity (``float``, optional): the gravity acceleration. Default: ``9.81007``.
         gyro_cov (``torch.Tensor`` or ``float``, optional): per-axis continuous-time
-            white-noise intensity of the gyroscope, in :math:`(\mathrm{rad}/\mathrm{s})^2
-            \cdot \mathrm{s}`. Use a three-element tensor if the intensities on the three
+            white-noise intensity of the gyroscope, in :math:`(\mathrm{rad}/\mathrm{s})^2 \cdot \mathrm{s}`.
+            Use a three-element tensor if the intensities on the three
             axes are different.
             Default: ``(3.2e-3)**2``.
         acc_cov (``torch.Tensor``  or ``float``, optional): per-axis continuous-time
-            white-noise intensity of the accelerometer, in :math:`(\mathrm{m}/\mathrm{s}^2)^2
-            \cdot \mathrm{s}`. Use a three-element tensor if the intensities on the three
+            white-noise intensity of the accelerometer, in :math:`(\mathrm{m}/\mathrm{s}^2)^2 \cdot \mathrm{s}`.
+            Use a three-element tensor if the intensities on the three
             axes are different.
             Default: ``(8e-2)**2``.
         prop_cov (``bool``, optional): flag to propagate the covariance matrix. Default: ``True``.
