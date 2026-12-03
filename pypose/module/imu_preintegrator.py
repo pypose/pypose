@@ -14,11 +14,15 @@ class IMUPreintegrator(nn.Module):
         rot (``pypose.SO3``, optional): initial rotation. Default: :meth:`pypose.identity_SO3`.
         vel (``torch.Tensor``, optional): initial position. Default: ``torch.zeros(3)``.
         gravity (``float``, optional): the gravity acceleration. Default: ``9.81007``.
-        gyro_cov (``torch.Tensor`` or ``float``, optional): covariance of the gyroscope.
-            Use a three-element tensor, if the covariance on the three axes are different.
+        gyro_cov (``torch.Tensor`` or ``float``, optional): per-axis continuous-time
+            white-noise intensity of the gyroscope, in :math:`(\mathrm{rad}/\mathrm{s})^2
+            \cdot \mathrm{s}`. Use a three-element tensor if the intensities on the three
+            axes are different.
             Default: ``(3.2e-3)**2``.
-        acc_cov (``torch.Tensor``  or ``float``, optional): covariance of the accelerator.
-            Use a three-element tensor, if the covariance on the three axes are different.
+        acc_cov (``torch.Tensor``  or ``float``, optional): per-axis continuous-time
+            white-noise intensity of the accelerometer, in :math:`(\mathrm{m}/\mathrm{s}^2)^2
+            \cdot \mathrm{s}`. Use a three-element tensor if the intensities on the three
+            axes are different.
             Default: ``(8e-2)**2``.
         prop_cov (``bool``, optional): flag to propagate the covariance matrix. Default: ``True``.
         reset (``bool``, optional): flag to reset the initial states after the :obj:`forward`
@@ -131,8 +135,8 @@ class IMUPreintegrator(nn.Module):
         r"""
         Propagate IMU states from duration (:math:`\delta t`), angular rate
         (:math:`\omega`), linear acceleration (:math:`\mathbf{a}`) in body frame, as well as
-        their measurement covariance for gyroscope :math:`C_{g}` and acceleration
-        :math:`C_{\mathbf{a}}`. Known IMU rotation estimation :math:`R` can be provided for
+        their continuous-time white-noise intensities for gyroscope :math:`C_g` and
+        acceleration :math:`C_a`. Known IMU rotation estimation :math:`R` can be provided for
         better precision.
 
         Args:
@@ -141,9 +145,11 @@ class IMUPreintegrator(nn.Module):
             acc (``torch.Tensor``): linear acceleration (:math:`\mathbf{a}`) in IMU body frame
                 (raw sensor input with gravity).
             rot (:obj:`pypose.SO3`, optional): known IMU rotation on the body frame.
-            gyro_cov (``torch.Tensor``, optional): covariance matrix of angular rate.
+            gyro_cov (``torch.Tensor``, optional): per-axis continuous-time white-noise
+                intensities of angular rate, in :math:`(\mathrm{rad}/\mathrm{s})^2 \cdot \mathrm{s}`.
                 If not given, the default state in constructor will be used.
-            acc_cov (``torch.Tensor``, optional): covariance matrix of linear acceleration.
+            acc_cov (``torch.Tensor``, optional): per-axis continuous-time white-noise
+                intensities of linear acceleration, in :math:`(\mathrm{m}/\mathrm{s}^2)^2 \cdot \mathrm{s}`.
                 If not given, the default state in constructor will be used.
             init_state (``dict``, optional): the initial state of the integration. The dictionary
                 should be in form of :obj:`{'pos': torch.Tensor, 'rot': pypose.SO3, 'vel':
@@ -197,8 +203,8 @@ class IMUPreintegrator(nn.Module):
 
         .. math::
             \begin{align*}
-                C_{ik+1} &= A C_{ik} A^T + B \mathrm{diag}(C_g, C_a) B^T \\
-                  &= A C A^T + B_g C_g B_g^T + B_a C_a B_a^T
+                C_{ik+1} &= A C_{ik} A^T + \frac{B \mathrm{diag}(C_g, C_a) B^T}{\Delta t} \\
+                  &= A C_{ik} A^T + \frac{B_g C_g B_g^T + B_a C_a B_a^T}{\Delta t}
             \end{align*},
 
         where
@@ -230,8 +236,15 @@ class IMUPreintegrator(nn.Module):
         :math:`C \in\mathbf{R}^{9\times 9}` is the covariance matrix,
         and :math:`J_r^k` is the right jacobian (:meth:`pypose.Jr`) of integrated rotation
         :math:`\mathrm{Exp}(w_k{\Delta}t)` at :math:`k`-th time step,
-        :math:`C_{g}` and :math:`C_{\mathbf{a}}` are measurement covariance of angular rate
-        and acceleration, respectively.
+        :math:`C_g` and :math:`C_a` are diagonal matrices of the per-axis continuous-time
+        white-noise intensities supplied by :obj:`gyro_cov` and :obj:`acc_cov`, respectively.
+
+        For white noise averaged over a sampling interval :math:`\Delta t` in seconds,
+        the discrete measurement covariance is the continuous-time noise intensity
+        divided by :math:`\Delta t`. This conversion accounts for the division by
+        :math:`\Delta t` in the propagation equation. If the available values are per-axis
+        discrete measurement variances, multiply them by the corresponding :math:`\Delta t`
+        before passing them as :obj:`gyro_cov` or :obj:`acc_cov`.
 
         Note:
             Output covariance (Shape: :math:`(B, 9, 9)`) is in the order of rotation, velocity,
