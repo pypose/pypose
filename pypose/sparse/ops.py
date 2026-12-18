@@ -35,7 +35,6 @@ def _sparse_csr_mm(mat1, mat2):
     return torch.addmm(zero, mat1, mat2, beta=0.0, alpha=1.0)
 
 
-@torch.jit.script
 def bsr_bsc_matmul(bsr:torch.Tensor, bsc:torch.Tensor):
     assert bsr.shape[-1] == bsc.shape[-2]
     assert bsr.layout == torch.sparse_bsr or bsr.layout == torch.sparse_csr

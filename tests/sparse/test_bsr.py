@@ -1,7 +1,15 @@
+import importlib
 import torch
 import pytest
 import pypose as pp
+import pypose.sparse.ops as sparse_ops
 from pypose.sparse.ops import _sparse_csr_mm
+
+
+def test_import_without_torch_jit_script(monkeypatch):
+    monkeypatch.delattr(torch.jit, 'script', raising=False)
+    importlib.reload(sparse_ops)
+
 
 def random_compressed(pshape, bshape, mode, zero_prob=0.):
     #generate coo
