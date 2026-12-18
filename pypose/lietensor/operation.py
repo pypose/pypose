@@ -351,13 +351,13 @@ class so3_Exp(torch.autograd.Function):
         theta_half, theta2 = 0.5 * theta, theta * theta
         theta4 = theta2 * theta2
 
-        imag_factor = torch.zeros_like(theta, requires_grad=False)
-        real_factor = torch.zeros_like(theta, requires_grad=False)
-        idx = (theta > torch.finfo(theta.dtype).eps)
-        imag_factor[idx] = torch.sin(theta_half[idx]) / theta[idx]
-        real_factor[idx] = torch.cos(theta_half[idx])
-        imag_factor[~idx] = 0.5 - (1.0/48.0) * theta2[~idx] + (1.0/3840.0) * theta4[~idx]
-        real_factor[~idx] = 1.0 - (1.0/8.0) * theta2[~idx] + (1.0/384.0) * theta4[~idx]
+        idx = theta > torch.finfo(theta.dtype).eps
+        # Both branches of torch.where run, so avoid dividing by zero.
+        theta_safe = torch.where(idx, theta, 1.0)
+        imag_factor = torch.where(idx, torch.sin(theta_half) / theta_safe,
+                                  0.5 - (1.0/48.0) * theta2 + (1.0/3840.0) * theta4)
+        real_factor = torch.where(idx, torch.cos(theta_half),
+                                  1.0 - (1.0/8.0) * theta2 + (1.0/384.0) * theta4)
 
         return torch.cat([input * imag_factor, real_factor], -1)
 
