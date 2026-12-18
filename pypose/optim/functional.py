@@ -142,8 +142,8 @@ def modjac(model, input=None, create_graph=False, strict=False, vectorize=False,
 
     assert not hasnan(J), 'Jacobian contains Nan! Check your model and input!'
 
-    if flatten and isinstance(J, tuple):
-        if any(isinstance(j, tuple) for j in J):
+    if flatten and isinstance(J, (tuple, list)):
+        if any(isinstance(j, (tuple, list)) for j in J):
             J = torch.cat([torch.cat([j.view(-1, p.numel()) \
                     for j, p in zip(Jr, params_values)], dim=1) for Jr in J])
         else:
