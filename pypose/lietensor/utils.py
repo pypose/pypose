@@ -2532,16 +2532,22 @@ def Jinvp(input, p):
 
     * If input (:math:`\mathbf{x}`, :math:`\mathbf{p}`)'s :obj:`ltype` are :obj:`Sim3_type`
       and :obj:`sim3_type` (input :math:`\mathbf{x}` is an instance of :meth:`Sim3`,
-      :math:`\mathbf{p}` is an instance of :meth:`sim3`). The inverse of left Jacobian can
-      be approximated as:
+      :math:`\mathbf{p}` is an instance of :meth:`sim3`). The inverse of left Jacobian is
+      the matrix inverse of :math:`\mathbf{J}_i`:
 
         .. math::
-            \mathbf{J}^{-1}_i(\mathbf{x}_i) =
-                \sum_{n=0}(-1)^n\frac{B_n}{n!}(\boldsymbol{\xi}_i^{\curlywedge})^n
+            \mathbf{J}_i(\mathbf{x}_i) =
+                \sum_{n=0}^{\infty}\frac{1}{(n+1)!}(\boldsymbol{\xi}_i^{\curlywedge})^n,
 
-        where :math:`B_n` is the Bernoulli number: :math:`B_0 = 1`, :math:`B_1 = -\frac{1}{2}`,
-        :math:`B_2 = \frac{1}{6}`, :math:`B_3 = 0`, :math:`B_4 = -\frac{1}{30}`.
-        :math:`\boldsymbol{\xi}_i^{\curlywedge} = \mathrm{adj}(\boldsymbol{\xi}_i^{\wedge})`
+        which is the upper-right block of a matrix exponential:
+
+        .. math::
+            \exp\left(\begin{bmatrix}\boldsymbol{\xi}_i^{\curlywedge} & \mathbf{I} \\
+                \mathbf{0} & \mathbf{0}\end{bmatrix}\right) =
+            \begin{bmatrix}\exp(\boldsymbol{\xi}_i^{\curlywedge}) & \mathbf{J}_i \\
+                \mathbf{0} & \mathbf{I}\end{bmatrix}.
+
+        Here :math:`\boldsymbol{\xi}_i^{\curlywedge} = \mathrm{adj}(\boldsymbol{\xi}_i^{\wedge})`
         and :math:`\mathrm{adj}` is the adjoint of the Lie algebra :math:`\mathfrak{sim}(3)`,
         e.g., :math:`\boldsymbol{\xi}_i \in \mathfrak{sim}(3)`. Notice that if notate
         :math:`\boldsymbol{X}_i = \mathrm{Adj}(\mathbf{x}_i)` and :math:`\mathrm{Adj}` is the
@@ -2581,20 +2587,13 @@ def Jinvp(input, p):
         In particular, Eq. (146) is the math used in the :obj:`SO3_type`, :obj:`so3_type` scenario;
         Eq. (179b) and Eq. (180) are the math used in the :obj:`SE3_type`, :obj:`se3_type` scenario.
 
-        For Lie groups such as :obj:`Sim3_type`, :obj:`sim3_type`,
-        there is no analytic expression for the left Jacobian and its inverse.
-        Numerical approximation is used based on series expansion.
-        One can refer to Eq. (26) of this paper for more details about the approximation:
+        For :obj:`Sim3_type`, :obj:`sim3_type`, the left Jacobian and its inverse are computed
+        exactly with one matrix exponential and one matrix inverse. One can refer to this paper
+        for the matrix exponential identity:
 
-        * Z. Teed et al., `Tangent Space Backpropagation for 3D Transformation Groups.
-          <https://arxiv.org/pdf/2103.12032.pdf>`_, in IEEE/CVF Conference on Computer Vision and
-          Pattern Recognition (CVPR) (2021).
-
-        In particular, the Bernoulli numbers can be obtained from Eq. (7.72) of this famous book:
-
-        * T. Barfoot, `State Estimation for Robotics.
-          <https://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.708.1086&rep=rep1&type=pdf>`_,
-          Cambridge University Press (2017).
+        * C. F. Van Loan, `Computing integrals involving the matrix exponential.
+          <https://doi.org/10.1109/TAC.1978.1101743>`_, IEEE Transactions on Automatic Control
+          23(3):395-404 (1978).
 
     Example:
 
