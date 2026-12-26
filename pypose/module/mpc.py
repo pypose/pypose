@@ -213,11 +213,12 @@ class MPC(nn.Module):
             u_init (:obj:`Tensor`, optinal): The current inputs of the system along a
                 trajectory. Default: ``None``.
             u_lower (:obj:`Tensor`, optinal): The lower bounds on the controls.
-                Default: ``None``.
+                Not supported yet. Default: ``None``.
             u_upper (:obj:`Tensor`, optinal): The upper bounds on the controls.
-                Default: ``None``.
+                Not supported yet. Default: ``None``.
             du (:obj:`int`, optinal): The amount each component of the controls
-                is allowed to change in each LQR iteration. Default: ``None``.
+                is allowed to change in each LQR iteration.
+                Not supported yet. Default: ``None``.
 
         Returns:
             List of :obj:`Tensor`: A list of tensors including the solved state sequence
@@ -230,10 +231,10 @@ class MPC(nn.Module):
         self.stepper.reset()
         with torch.no_grad():
             while self.stepper.continual():
-                x, u, cost = self.lqr(x_init, dt, u)
+                x, u, cost = self.lqr(x_init, dt, u, u_lower, u_upper, du)
                 self.stepper.step(cost)
 
                 if best['cost'] == None or cost < best['cost']:
                     best = {'x': x, 'u': u, 'cost': cost}
 
-        return self.lqr(x_init, dt, u_traj=best['u'])
+        return self.lqr(x_init, dt, best['u'], u_lower, u_upper, du)
