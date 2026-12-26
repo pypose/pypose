@@ -1,3 +1,4 @@
+import pytest
 import torch, pypose as pp
 
 
@@ -78,6 +79,21 @@ class TestMPC:
 
         torch.testing.assert_close(x_ref, x, atol=1e-5, rtol=1e-3)
         torch.testing.assert_close(u_ref, u, atol=1e-5, rtol=1e-3)
+
+    @pytest.mark.parametrize("name", ["u_lower", "u_upper", "du"])
+    def test_control_limits_not_supported(self, name):
+        n_batch, T, n_state, n_ctrl = 1, 3, 2, 1
+        Q = torch.eye(n_state + n_ctrl).tile(n_batch, T, 1, 1)
+        p = torch.zeros(n_batch, T, n_state + n_ctrl)
+        lti = pp.module.LTI(torch.eye(n_state), torch.ones(n_state, n_ctrl),
+                            torch.eye(n_state), torch.zeros(n_state, n_ctrl))
+        x_init = torch.ones(n_batch, n_state)
+        limit = {name: 1 if name == "du" else torch.zeros(n_batch, T, n_ctrl)}
+
+        with pytest.raises(NotImplementedError):
+            pp.module.LQR(lti, Q, p, T)(x_init, **limit)
+        with pytest.raises(NotImplementedError):
+            pp.module.MPC(lti, Q, p, T)(1, x_init, **limit)
 
 
 if __name__ == '__main__':
