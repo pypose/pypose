@@ -58,7 +58,14 @@ def bmv(mat, vec, *, out=None):
     assert mat.shape[-1] == vec.shape[-1], 'matrix-vector shape invalid'
     mat = mat.tensor() if isinstance(mat, LieTensor) else mat
     vec = vec.tensor() if isinstance(vec, LieTensor) else vec
-    return torch.matmul(mat, vec.unsqueeze(-1), out=out).squeeze_(-1)
+    vec = vec.unsqueeze(-1)
+    if out is not None:
+        shape = torch.broadcast_shapes(mat.shape[:-2], vec.shape[:-2]) + mat.shape[-2:-1]
+        if out.shape == shape:
+            # write through a view, so that matmul does not resize (and restride) out
+            torch.matmul(mat, vec, out=out.unsqueeze(-1))
+            return out
+    return torch.matmul(mat, vec, out=out).squeeze_(-1)
 
 
 def bvmv(lvec, mat, rvec):
