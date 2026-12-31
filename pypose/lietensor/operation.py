@@ -4,19 +4,25 @@ from .basics import vec2skew
 from ..basics import pm, cumops, cummul, cumprod
 
 
+def _small_angle(theta):
+    # The closed-form coefficients of the left Jacobians cancel catastrophically for
+    # small angles, so they are replaced by their Taylor series below this threshold.
+    small = theta < torch.finfo(theta.dtype).eps ** 0.125
+    return small, torch.where(small, torch.ones_like(theta), theta)
+
+
 def so3_Jl(x):
     K = vec2skew(x)
     theta = torch.linalg.norm(x, dim=-1, keepdim=True).unsqueeze(-1)
     theta2 = theta**2
+    theta4 = theta2**2
     I = torch.eye(3, device=x.device, dtype=x.dtype).expand(x.shape[:-1]+(3, 3))
-    idx = (theta > torch.finfo(theta.dtype).eps)
-    coef1 = torch.zeros_like(theta, requires_grad=False)
-    coef1[idx] = (1-theta[idx].cos())/theta2[idx]
-    coef1[~idx] = 0.5 - (1.0/24.0) * theta2[~idx]
-
-    coef2 = torch.zeros_like(theta, requires_grad=False)
-    coef2[idx] = (theta[idx] - theta[idx].sin()) / (theta[idx] * theta2[idx])
-    coef2[~idx] = 1.0/6.0 - (1.0/120) * theta2[~idx]
+    small, t = _small_angle(theta)
+    # (1 - cos) / theta^2, written with the half angle to avoid cancellation
+    coef1 = torch.where(small, 0.5 - theta2 / 24.0 + theta4 / 720.0,
+                        2.0 * ((0.5 * t).sin() / t)**2)
+    coef2 = torch.where(small, 1.0 / 6.0 - theta2 / 120.0 + theta4 / 5040.0,
+                        (t - t.sin()) / t**3)
     return (I + coef1 * K + coef2 * (K@K))
 
 
@@ -40,19 +46,16 @@ def calcQ(x):
     theta = torch.linalg.norm(phi, dim=-1, keepdim=True).unsqueeze(-1)
     theta2 = theta**2
     theta4 = theta2**2
-    idx = (theta > torch.finfo(theta.dtype).eps)
-    # coef1
-    coef1 = torch.zeros_like(theta, requires_grad=False)
-    coef1 += idx * torch.nan_to_num((theta - theta.sin()) / (theta2 * theta))
-    coef1 += (~idx) * (1.0 / 6.0 - (1.0 / 120.0) * theta2)
-    # coef2
-    coef2 = torch.zeros_like(theta, requires_grad=False)
-    coef2 += idx * torch.nan_to_num((theta2 + 2 * theta.cos() - 2) / (2 * theta4))
-    coef2 += (~idx) * (1.0 / 24.0 - (1.0 / 720.0) * theta2)
-    # coef3
-    coef3 = torch.zeros_like(theta, requires_grad=False)
-    coef3 += idx * torch.nan_to_num((2 * theta - 3 * theta.sin() + theta * theta.cos()) / (2 * theta4 * theta))
-    coef3 += (~idx) * (1.0 / 120.0 - (1.0 / 2520.0) * theta2)
+    small, t = _small_angle(theta)
+    t2 = t**2
+    coef1 = torch.where(small, 1.0 / 6.0 - theta2 / 120.0 + theta4 / 5040.0,
+                        (t - t.sin()) / (t2 * t))
+    # theta^2 + 2 * cos - 2, written with the half angle to avoid cancellation
+    sin_half = (0.5 * t).sin()
+    coef2 = torch.where(small, 1.0 / 24.0 - theta2 / 720.0 + theta4 / 40320.0,
+                        (t - 2 * sin_half) * (t + 2 * sin_half) / (2 * t2**2))
+    coef3 = torch.where(small, 1.0 / 120.0 - theta2 / 2520.0 + theta4 / 120960.0,
+                        (2 * t - 3 * t.sin() + t * t.cos()) / (2 * t2**2 * t))
     Q = 0.5 * Tau + coef1 * (Phi@Tau + Tau@Phi + Phi@Tau@Phi) + \
         coef2 * (Phi@Phi@Tau + Tau@Phi@Phi - 3*Phi@Tau@Phi) + coef3 * (Phi@Tau@Phi@Phi + Phi@Phi@Tau@Phi)
     return Q
