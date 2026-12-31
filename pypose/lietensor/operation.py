@@ -162,19 +162,16 @@ def sim3_adj(x):
 
 
 def sim3_Jl(x):
+    # Jl = sum_k ad^k / (k+1)!, the upper-right block of exp([[ad, I], [0, 0]]) (Van Loan, 1978)
     Xi = sim3_adj(x)
-    Xi2 = Xi @ Xi
-    Xi4 = Xi2 @ Xi2
-    I7x7 = torch.eye(7, device=x.device, dtype=x.dtype).expand(x.shape[:-1]+(7, 7))
-    return (I7x7 + (1.0/2.0) * Xi + (1.0/6.0) * Xi2 + (1.0/24.0) * Xi @ Xi2 + (1.0/120.0) * Xi4 + (1.0/720.0) * Xi @ Xi4)
+    I7x7 = torch.eye(7, device=x.device, dtype=x.dtype).expand(Xi.shape)
+    Z = torch.zeros_like(Xi)
+    M = torch.cat((torch.cat((Xi, I7x7), dim=-1), torch.cat((Z, Z), dim=-1)), dim=-2)
+    return torch.linalg.matrix_exp(M)[..., :7, 7:]
 
 
 def sim3_Jl_inv(x):
-    Xi = sim3_adj(x)
-    Xi2 = Xi @ Xi
-    Xi4 = Xi2 @ Xi2
-    I7x7 = torch.eye(7, device=x.device, dtype=x.dtype).expand(x.shape[:-1]+(7, 7))
-    return (I7x7 - (1.0/2.0) * Xi + (1.0/12.0) * Xi2 - (1.0/720.0) * Xi4)
+    return torch.linalg.inv(sim3_Jl(x))
 
 
 def SO3_Adj(X):
