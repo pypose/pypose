@@ -147,6 +147,30 @@ class TestJacobian:
         J = pp.optim.functional.modjac(invnet, input=inputs, **jackwargs)
         assert not pp.hasnan(J)
 
+    @pytest.mark.parametrize('multi_output', [False, True])
+    def test_modjac_forward_mode_flatten(self, multi_output):
+        model = nn.Linear(2, 3, dtype=torch.float64)
+        if multi_output:
+            class MultiOutput(nn.Module):
+                def __init__(self, module):
+                    super().__init__()
+                    self.module = module
+
+                def forward(self, x):
+                    output = self.module(x)
+                    return output, output[:1]
+
+            model = MultiOutput(model)
+
+        inputs = torch.tensor([0.2, 0.4], dtype=torch.float64)
+        kwargs = {'vectorize': True, 'flatten': True}
+        forward = pp.optim.functional.modjac(
+            model, inputs, strategy='forward-mode', **kwargs)
+        reverse = pp.optim.functional.modjac(model, inputs, **kwargs)
+
+        assert isinstance(forward, torch.Tensor)
+        torch.testing.assert_close(forward, reverse)
+
     def test_infer_mode_modjac(self):
         with torch.inference_mode():
             self.test_modjac()
