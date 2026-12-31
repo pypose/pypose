@@ -10,7 +10,7 @@ def _sparse_csr_mm(mat1, mat2):
             return bsr_bsc_matmul(mat1, mat2)
     elif isinstance(mat1, torch.Tensor) and mat1.layout == torch.sparse_bsc:
         if isinstance(mat2, torch.Tensor) and mat2.layout == torch.sparse_bsr:
-            raise NotImplemented
+            raise NotImplementedError
     #https://github.com/pytorch/pytorch/blob/3fa3ed4923c19a2b8d2da69e994169b4c8ac5fe3/
     #aten/src/ATen/native/sparse/SparseCsrTensorMath.cpp#L789
     if mat1.is_sparse_csr and mat2.is_sparse_csr:
