@@ -292,17 +292,21 @@ class LQR(nn.Module):
             u_traj (:obj:`Tensor`, optinal): The current inputs of the system along a
                 trajectory. Default: ``None``.
             u_lower (:obj:`Tensor`, optinal): The lower bounds on the controls.
-                Default: ``None``.
+                Not supported yet. Default: ``None``.
             u_upper (:obj:`Tensor`, optinal): The upper bounds on the controls.
-                Default: ``None``.
+                Not supported yet. Default: ``None``.
             du (:obj:`int`, optinal): The amount each component of the controls
-                is allowed to change in each LQR iteration. Default: ``None``.
+                is allowed to change in each LQR iteration.
+                Not supported yet. Default: ``None``.
 
         Returns:
             List of :obj:`Tensor`: A list of tensors including the solved state sequence
             :math:`\mathbf{x}`, the solved input sequence :math:`\mathbf{u}`, and the
             associated quadratic costs :math:`\mathbf{c}` over the time horizon.
         '''
+        if u_lower is not None or u_upper is not None or du is not None:
+            raise NotImplementedError("u_lower, u_upper, and du are not supported yet.")
+
         K, k = self.lqr_backward(x_init, dt, u_traj, u_lower, u_upper, du)
         x, u, cost = self.lqr_forward(x_init, K, k, u_lower, u_upper, du)
         return x, u, cost
